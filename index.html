@@ -854,7 +854,9 @@ cf.addEventListener('submit',e=>{e.preventDefault();
   if(cf.msg.value.trim())lines.push('',cf.msg.value.trim());
   // Sent straight from the page (FormSubmit relay) to Dr. Batur; nothing opens on the visitor's side
   const btn=$('#csub'), st=$('#cstatus'); btn.disabled=true; btn.textContent='Sending…'; st.hidden=true;
-  fetch(FORM_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},
+  // Give up after 20 s (the relay can hang) and show the email fallback instead of a long wait
+  const ctl=new AbortController(), tmr=setTimeout(()=>ctl.abort(),20000);
+  fetch(FORM_ENDPOINT,{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json','Accept':'application/json'},
     body:JSON.stringify({_subject:'TBD Hub: '+w, _cc:FORM_CC, _template:'table', _captcha:'false', _honey:cf._honey.value,
       Reason:w, Name:cf.name.value.trim(), email:cf.email.value.trim(),
       [w==='Suggest a dashboard'?'Dataset or topic':'Dashboard']:(!$('#lnk').hidden?cf.link.value.trim():''), Message:cf.msg.value.trim()})})
@@ -862,7 +864,7 @@ cf.addEventListener('submit',e=>{e.preventDefault();
   .then(({ok,j})=>{ if(!ok||String(j.success)!=='true') throw new Error(j.message||'send failed');
       cf.reset(); syncReason(); st.className='cstatus ok'; st.textContent='Thank you! Your message has been sent to the TBD Hub team.'; st.hidden=false; })
   .catch(()=>{ st.className='cstatus err'; st.innerHTML='Sorry, the message could not be sent right now. Please email Dr. Irfan Batur at <a href="mailto:ibatur@asu.edu">ibatur@asu.edu</a>.'; st.hidden=false; })
-  .finally(()=>{ btn.disabled=false; btn.textContent='Submit'; });
+  .finally(()=>{ clearTimeout(tmr); btn.disabled=false; btn.textContent='Submit'; });
 });
 
 
